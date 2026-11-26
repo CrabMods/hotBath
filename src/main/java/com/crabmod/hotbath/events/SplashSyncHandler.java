@@ -1,6 +1,9 @@
 package com.crabmod.hotbath.events;
 
 import com.crabmod.hotbath.fluid_blocks.AbstractHotbathBlock;
+import com.crabmod.hotbath.custom_fluid.CustomFluidBlock;
+import com.crabmod.hotbath.custom_fluid.CustomFluidBlockEntity;
+import com.crabmod.hotbath.custom_fluid.CustomFluidDefinition;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -10,12 +13,13 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.event.entity.living.LivingEvent;
 
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Optional;
 
 /**
  * Handles splash and exit water sound/particle synchronization for multiplayer.
@@ -126,16 +130,29 @@ public class SplashSyncHandler {
         var report=REPORTED.get(entity);
         if(report!=null&&entity.level().getGameTime()-report.tick()<=1)return report.contact();
         REPORTED.remove(entity);
-        for(var pos:java.util.List.of(entity.blockPosition(),entity.blockPosition().below())) {
-            var block=entity.level().getBlockState(pos).getBlock();
-            if(!(block instanceof AbstractHotbathBlock))continue;
-            java.util.Optional<com.crabmod.hotbath.custom_fluid.CustomFluidDefinition> definition=java.util.Optional.empty();
-            if(entity.level().getBlockEntity(pos) instanceof com.crabmod.hotbath.custom_fluid.CustomFluidBlockEntity custom)definition=custom.getFluidDefinition();
-            else if(block instanceof com.crabmod.hotbath.custom_fluid.CustomFluidBlock custom)definition=java.util.Optional.of(custom.getDefinition());
-            return new Contact(pos.getY()+1,definition.map(com.crabmod.hotbath.custom_fluid.CustomFluidDefinition::showParticles).orElse(true),
-                    definition.map(com.crabmod.hotbath.custom_fluid.CustomFluidDefinition::showBubbles).orElse(true));
+        if (!(entity.level() instanceof ServerLevel level)) return null;
+
+        // Both sample positions share a chunk. A splash check must never load it.
+        BlockPos feet = entity.blockPosition();
+        var chunk = level.getChunkSource().getChunkNow(feet.getX() >> 4, feet.getZ() >> 4);
+        if (chunk == null) return null;
+
+        Contact contact = blockContact(chunk, feet);
+        return contact != null ? contact : blockContact(chunk, feet.below());
+    }
+
+    private static Contact blockContact(LevelChunk chunk, BlockPos pos) {
+        var block = chunk.getBlockState(pos).getBlock();
+        if (!(block instanceof AbstractHotbathBlock)) return null;
+
+        Optional<CustomFluidDefinition> definition = Optional.empty();
+        if (chunk.getBlockEntity(pos, LevelChunk.EntityCreationType.IMMEDIATE) instanceof CustomFluidBlockEntity custom) {
+            definition = custom.getFluidDefinition();
+        } else if (block instanceof CustomFluidBlock custom) {
+            definition = Optional.of(custom.getDefinition());
         }
-        return null;
+        return new Contact(pos.getY() + 1, definition.map(CustomFluidDefinition::showParticles).orElse(true),
+                definition.map(CustomFluidDefinition::showBubbles).orElse(true));
     }
 
     /**
