@@ -1,5 +1,6 @@
 package com.crabmod.hotbath.buckettest;
 
+import com.crabmod.hotbath.custom_fluid.BuiltinBathDefinitions;
 import com.crabmod.hotbath.custom_fluid.CustomFluidDefinition;
 import com.crabmod.hotbath.custom_fluid.CustomFluidManager;
 import com.crabmod.hotbath.custom_fluid.CustomFluidNetworking;
@@ -30,7 +31,13 @@ public final class CustomFluidSyncSnapshotTest {
         source.sort(Comparator.comparing(d -> d.id().toString()));
         check(source.size() >= 3, "Original server definition fixtures are missing");
         var previous = new ArrayList<>(CustomFluidRegistry.getAllDefinitions());
-        var expected = content(source.stream().map(d -> json(d).toString()).toList());
+        var expectedCustom = content(source.stream().map(d -> json(d).toString()).toList());
+        var expected = content(BuiltinBathDefinitions.serverJsons());
+        check(expected.keySet().equals(java.util.Set.of("hotbath:hot_water_fluid", "hotbath:milk_bath_fluid",
+                "hotbath:herbal_bath_fluid", "hotbath:honey_bath_fluid", "hotbath:peony_bath_fluid", "hotbath:rose_bath_fluid")),
+                "Server built-in definition fixtures are missing");
+        expectedCustom.forEach((id, definition) -> check(expected.putIfAbsent(id, definition) == null,
+                "Custom definition shadows a built-in bath: " + id));
         try {
             // Every prefix models a client packet paused during cache replacement.
             for (int count = 0; count <= source.size(); count++) {
@@ -52,7 +59,7 @@ public final class CustomFluidSyncSnapshotTest {
                     .result().orElseThrow());
             verifySnapshot(expected);
             check(content(CustomFluidManager.getInstance().getAllFluidDefinitions().stream()
-                    .map(d -> json(d).toString()).toList()).equals(expected), "Server definitions changed");
+                    .map(d -> json(d).toString()).toList()).equals(expectedCustom), "Server definitions changed");
         } finally {
             CustomFluidRegistry.onFluidsReloaded(previous);
             check(new HashSet<>(CustomFluidRegistry.getAllDefinitions()).equals(new HashSet<>(previous)),
