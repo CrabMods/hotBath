@@ -100,7 +100,8 @@ minecraft {
         // By default, the server will crash when no gametests are provided.
         // The gametest system is also enabled by default for other run configs under the /test command.
         gameTestServer {
-            property 'forge.enabledGameTestNamespaces', mod_id
+            workingDirectory project.file(providers.gradleProperty('hotbath.gameTestDirectory').orElse('run').get())
+            property 'forge.enabledGameTestNamespaces', providers.gradleProperty('hotbath.gameTestNamespaces').orElse(mod_id).get()
         }
 
         data {
