@@ -114,6 +114,8 @@ Take a bath with you: fill bottles with bath water to drink, or brew them with g
 
 Bathing washes off dirt. The optional dirtiness system and integrations add reasons to build a bath beside your base. [ShowerCore](https://crabmods.com/mods/showercore) adds functional showers, bathtubs and rubber ducks. Temperature, creature and automation integrations depend on the other mods installed.
 
+Operators can use `/dirtiness get [player]`, `/dirtiness set <0.0-1.0> [player]`, `/dirtiness clean [player]` and `/dirtiness flies [player]` for testing. Omit the player to target yourself, or specify a player from the server console. Press Tab at the player argument to complete an online player's name. For `set`, enter the value first.
+
 For stairs and slabs, Forge 1.20.1 uses [Fluidlogged](https://modrinth.com/mod/fluidlogged); NeoForge 1.21.1 supports bath waterlogging directly. Integration APIs and custom datapack baths are covered in the official guide.
 
 ## More details
