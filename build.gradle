@@ -273,6 +273,38 @@ mixin {
     config "hotbath.create.mixins.json"
 }
 
+// The Mixin processor writes one refmap for the entire main source set.
+tasks.named('compileJava', JavaCompile) {
+    options.incremental = false
+    outputs.file(layout.buildDirectory.file('tmp/compileJava/compileJava-refmap.json'))
+    outputs.file(layout.buildDirectory.file('tmp/compileJava/compileJava-mappings.tsrg'))
+}
+
+def releaseJar = tasks.named('jar', Jar).flatMap { it.archiveFile }
+def verifyCreateRefmap = tasks.register('verifyCreateRefmap') {
+    group = 'verification'
+    dependsOn 'reobfJar'
+    inputs.file(releaseJar)
+    doLast {
+        new java.util.jar.JarFile(releaseJar.get().asFile).withCloseable { archive ->
+            def readJson = { String name ->
+                def entry = archive.getJarEntry(name)
+                if (entry == null) throw new GradleException("Missing ${name} in ${archive.name}")
+                archive.getInputStream(entry).withCloseable { new groovy.json.JsonSlurper().parse(it) }
+            }
+            def config = readJson('hotbath.create.mixins.json')
+            def mappings = readJson(config.refmap).mappings
+            def owner = 'com/crabmod/hotbath/mixin/create/FluidFillingBehaviourMixin'
+            def level = 'Lnet/minecraft/world/level/Level;'
+            def signature = '(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z'
+            if (mappings[owner]?.get(level + 'setBlock' + signature) != level + 'm_7731_' + signature) {
+                throw new GradleException("Missing Forge 1.20.1 hose pulley placement mapping in ${config.refmap}")
+            }
+        }
+    }
+}
+tasks.named('check') { dependsOn verifyCreateRefmap }
+
 // This block of code expands all declared replace properties in the specified resource targets.
 // A missing property will result in an error. Properties are expanded using ${} Groovy notation.
 // When "copyIdeResources" is enabled, this will also run before the game launches in IDE environments.

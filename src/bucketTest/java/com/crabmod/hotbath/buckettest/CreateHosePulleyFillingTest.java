@@ -12,7 +12,13 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.fluids.capability.IFluidHandler.FluidAction;
 import net.minecraftforge.gametest.GameTestHolder;
@@ -26,6 +32,34 @@ import java.util.List;
 @GameTestHolder("hotbath_bucket_capabilities")
 @PrefixGameTestTemplate(false)
 public final class CreateHosePulleyFillingTest {
+    @GameTest(template = "empty_32x32x32", timeoutTicks = 40)
+    public static void test_create_hose_pulley_item_placement(GameTestHelper helper) {
+        if (!net.minecraftforge.fml.ModList.get().isLoaded("create")) {
+            if (Boolean.getBoolean("hotbath.requireCreateBucketTests")) {
+                throw new AssertionError("Create is required for this run");
+            }
+            helper.succeed();
+            return;
+        }
+        var level = helper.getLevel();
+        var support = helper.absolutePos(new BlockPos(3, 2, 3));
+        var pos = support.above();
+        var pulley = new ResourceLocation("create", "hose_pulley");
+        var player = helper.makeMockSurvivalPlayer();
+        var item = new ItemStack(BuiltInRegistries.ITEM.get(pulley));
+        player.setItemInHand(InteractionHand.MAIN_HAND, item);
+        level.setBlockAndUpdate(support, Blocks.STONE.defaultBlockState());
+        var hit = new BlockHitResult(Vec3.atCenterOf(support).add(0, 0.5, 0), Direction.UP, support, false);
+        var placement = item.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+        helper.assertTrue(placement.consumesAction() && item.isEmpty(), "Survival item placement failed");
+        var blockEntity = level.getBlockEntity(pos);
+        helper.assertTrue(blockEntity != null && pulley.equals(BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(blockEntity.getType())),
+                "Placing the pulley did not initialize its block entity");
+        helper.assertTrue(blockEntity.getCapability(ForgeCapabilities.FLUID_HANDLER).isPresent(),
+                "Placed pulley has no fluid handler");
+        helper.succeed();
+    }
+
     @GameTest(template = "empty_32x32x32", timeoutTicks = 100)
     public static void test_create_hose_filling_large_area(GameTestHelper helper) {
         if (!net.minecraftforge.fml.ModList.get().isLoaded("create")) {
